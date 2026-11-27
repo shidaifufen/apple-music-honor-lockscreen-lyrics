@@ -7,6 +7,11 @@ public class ParserCheck {
         if(!actual.equals(expected))throw new AssertionError("Expected "+expected+" but got "+actual);
     }
     public static void main(String[] args) throws Exception {
+        String album="/storage/emulated/0/Android/data/com.kugou.android.lite/files/kugou/.fssingerres/.album/Album/7988791.jpg";
+        if(!KugouLyricsHook.albumPathMatches(album,7988791))throw new AssertionError("album match");
+        if(KugouLyricsHook.albumPathMatches(album,123) || KugouLyricsHook.albumPathMatches(null,7988791) ||
+           KugouLyricsHook.albumPathMatches("/tmp/7988791.jpg",7988791) ||
+           KugouLyricsHook.albumPathMatches(album.replace("Album/","../"),7988791))throw new AssertionError("wrong album accepted");
         String kugou=KugouLyricsHook.toLrc(new long[]{0,1234,60000,-1,120000},
             new String[][]{{"hello"," world"},{"next\nline"},{"minute"},{"skip"},{null,"last"}});
         if(!kugou.equals("[00:00.000]hello world\n[00:01.234]next line\n[01:00.000]minute\n[02:00.000]last\n"))throw new AssertionError(kugou);

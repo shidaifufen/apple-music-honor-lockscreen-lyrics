@@ -35,7 +35,7 @@ public class AppleLyricsHook implements IXposedHookLoadPackage, IXposedHookZygot
         if ("com.kugou.android.lite".equals(p.packageName)) {KugouLyricsHook.install(p);return;}
         if (!"com.apple.android.music".equals(p.packageName)) return;
         appLoader = p.classLoader;
-        log("v0.2.4 loaded in "+p.processName);
+        log("v0.2.5 loaded in "+p.processName);
         Class<?> metadata = XposedHelpers.findClass("android.media.MediaMetadata",null);
         XposedHelpers.findAndHookMethod("android.media.session.MediaSession",null,"setMetadata",metadata,new XC_MethodHook() {
             protected void beforeHookedMethod(MethodHookParam p) {
@@ -73,15 +73,17 @@ public class AppleLyricsHook implements IXposedHookLoadPackage, IXposedHookZygot
         } catch(Throwable t) {log("Optional capture unavailable "+t);}
     }
     private static String string(Object m,String key) { Object s=XposedHelpers.callMethod(m,"getString",key);return s==null?"":s.toString(); }
-    private static void refreshPlaybackState(final Object target,Object metadata) throws Throwable {
+    static void refreshPlaybackState(final Object target,Object metadata) throws Throwable {
         final String id=string(metadata,"android.media.metadata.MEDIA_ID");
         final long generation=stateRefresh.incrementAndGet();
         // Honor clears the lyric view's playback state on a song change. The
         // lyric metadata can arrive after Apple's last state notification.
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable(){public void run(){
-            if(generation!=stateRefresh.get() || target!=session || !id.equals(currentId))return;
+            if(generation!=stateRefresh.get())return;
             try {
                 Object controller=XposedHelpers.callMethod(target,"getController");
+                Object current=XposedHelpers.callMethod(controller,"getMetadata");
+                if(current==null || !id.equals(string(current,"android.media.metadata.MEDIA_ID")))return;
                 Object state=XposedHelpers.callMethod(controller,"getPlaybackState");
                 if(state==null)return;
                 // Preserve the original position, speed, timestamp, and actions.
