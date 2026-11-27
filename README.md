@@ -1,17 +1,17 @@
-# Apple Music · 荣耀锁屏歌词
+# 荣耀锁屏歌词 · Apple Music / 酷狗概念版
 
-让 Apple Music 的同步歌词显示在荣耀原生音乐锁屏中，并随播放进度滚动。
+让 Apple Music、酷狗概念版的同步歌词显示在荣耀原生音乐锁屏中，并随播放进度滚动。
 
-这是一个 LSPosed 模块，作用域仅为 **Apple Music**（`com.apple.android.music`）。
+这是一个 LSPosed 模块，支持 **Apple Music**（`com.apple.android.music`）和 **酷狗概念版**（`com.kugou.android.lite`）。仓库名和安装包包名沿用首次发布版本，方便覆盖更新。
 
 ## 安装
 
-1. 从 [Releases](https://github.com/shidaifufen/apple-music-honor-lockscreen-lyrics/releases) 下载 `apple-honor-lyrics-v0.1.3.apk`。
-2. 安装后，在 LSPosed 中启用 **Apple Music·荣耀锁屏歌词**，仅勾选 Apple Music。
-3. 彻底退出并重新启动 Apple Music。
-4. 播放一首在 Apple Music 内有逐行同步歌词的歌曲，进入荣耀音乐锁屏，点击歌词按钮。
+1. 从 [Releases](https://github.com/shidaifufen/apple-music-honor-lockscreen-lyrics/releases) 下载 `apple-honor-lyrics-v0.2.3.apk`。
+2. 安装后，在 LSPosed 中启用 **荣耀锁屏歌词·Apple Music / 酷狗概念版**，勾选需要支持的音乐应用。
+3. 在系统应用设置中强行停止对应音乐应用，再重新打开，确保主进程和播放服务都加载新版模块。
+4. 播放一首在应用内有逐行同步歌词的歌曲，进入荣耀音乐锁屏，点击歌词按钮。
 
-在本次测试环境中，安装及更新模块只需要重新启动 Apple Music，无需重启手机。
+在本次测试环境中，安装及更新模块只需要重新启动对应应用，无需重启手机。如果升级后仍出现旧表现，请先确认播放服务也已随应用停止并重新启动。
 
 ## 已验证环境
 
@@ -21,10 +21,11 @@
 | Android | 17 / API 37 |
 | Root / Hook | KernelSU + LSPosed |
 | Apple Music | 7.0.3 |
-| 模块 | 0.1.3 / versionCode 4 |
-| 实测结果 | 用户已确认荣耀原生音乐锁屏能显示滚动歌词 |
+| 酷狗概念版 | 5.3.21 / versionCode 11621 |
+| 模块 | 0.2.3 / versionCode 8 |
+| 实测结果 | Apple Music 滚动歌词已确认；酷狗概念版滚动歌词与封面已由用户确认 |
 
-其他系统与 Apple Music 版本尚未验证。Android 最低安装版本为 API 26，不代表所有 API 26 以上设备都支持荣耀音乐锁屏。
+其他系统与音乐应用版本尚未验证。Android 最低安装版本为 API 26，不代表所有 API 26 以上设备都支持荣耀音乐锁屏。
 
 ## 工作原理
 
@@ -46,6 +47,8 @@ android.honor.media.metadata.LYRICS_WHOLE
 
 成功获取的歌词缓存在 Apple Music 私有目录 `files/honor-lockscreen-lyrics`，最多保留 256 首。内存缓存最多约 64 首。
 
+酷狗概念版复用应用已有的完整歌词更新流程和歌曲身份检查，从 `LyricData` 的行时间轴及文字生成毫秒精度的 LRC，转换其媒体歌词字段为上述荣耀格式。模块同时启用酷狗在部分设备上关闭的 `ALBUM_ART` 输出，并按媒体 ID、标题和歌手保留同一首歌的封面，避免后续仅更新歌词时丢图；缺图时仅使用当前歌曲 ID 匹配的应用封面缓存。
+
 ## 限制
 
 - 歌曲必须有时间轴。《尘埃》／皇后皮箱（ID `1575846627`）已成功获取并发布 12 行同步歌词。
@@ -53,11 +56,12 @@ android.honor.media.metadata.LYRICS_WHOLE
 - 未缓存的歌曲需要联网请求。缓存写入已验证，跨进程缓存命中和完全离线场景尚未实测。
 - 尚未直接读取 Apple Music 下载的离线歌词文件。
 - 依赖 Apple Music 内部类和方法，Apple Music 升级后可能需要重新适配。
+- 酷狗概念版同样依赖内部类和方法，当前只验证 5.3.21；歌曲需要在酷狗中有同步歌词。封面来自应用自身，不额外搜索或下载封面。
 - 只接入逐行同步，不保留 Apple Music 的逐字动画效果。
 
 ## 停用
 
-在 LSPosed 关闭模块，然后重新启动 Apple Music。
+在 LSPosed 关闭模块，然后强行停止并重新启动对应音乐应用。
 
 ## 从源码构建
 
@@ -89,11 +93,11 @@ python build.py --java /path/to/java --test --keystore /private/path/signing.p12
 
 ## 源码结构
 
-- `module/src/`：媒体信息 Hook、歌词请求、TTML 转换及缓存。
+- `module/src/`：Apple Music 歌词请求、TTML 转换及缓存；酷狗概念版歌词桥接与封面保留。
 - `module/bridge-src/`：协程回调桥接与编译桩。
 - `module/assets/xposed_init`：LSPosed 入口。
 - `tests/ParserCheck.java`：歌词解析检查。
 - `build.py`：可配置路径的构建、检查及可选签名脚本。
 
-本项目与 Apple、荣耀无隶属关系。
+本项目与 Apple、酷狗、荣耀无隶属关系。
 

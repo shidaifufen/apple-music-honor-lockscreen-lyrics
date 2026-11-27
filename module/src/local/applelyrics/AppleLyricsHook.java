@@ -31,9 +31,10 @@ public class AppleLyricsHook implements IXposedHookLoadPackage, IXposedHookZygot
     private static void log(String s) { Log.w("AppleHonorLyrics",s); XposedBridge.log("AppleHonorLyrics: "+s); }
 
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam p) throws Throwable {
+        if ("com.kugou.android.lite".equals(p.packageName)) {KugouLyricsHook.install(p);return;}
         if (!"com.apple.android.music".equals(p.packageName)) return;
         appLoader = p.classLoader;
-        log("v0.1.3 loaded in "+p.processName);
+        log("v0.2.3 loaded in "+p.processName);
         Class<?> metadata = XposedHelpers.findClass("android.media.MediaMetadata",null);
         XposedHelpers.findAndHookMethod("android.media.session.MediaSession",null,"setMetadata",metadata,new XC_MethodHook() {
             protected void beforeHookedMethod(MethodHookParam p) {
@@ -65,7 +66,7 @@ public class AppleLyricsHook implements IXposedHookLoadPackage, IXposedHookZygot
         } catch(Throwable t) {log("Optional capture unavailable "+t);}
     }
     private static String string(Object m,String key) { Object s=XposedHelpers.callMethod(m,"getString",key);return s==null?"":s.toString(); }
-    private static Object augment(Object m,String lrc) throws Throwable {
+    static Object augment(Object m,String lrc) throws Throwable {
         Class<?> builder=XposedHelpers.findClass("android.media.MediaMetadata$Builder",null);
         Object b=XposedHelpers.newInstance(builder,m);
         StringWriter json=new StringWriter();android.util.JsonWriter writer=new android.util.JsonWriter(json);
