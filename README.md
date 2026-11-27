@@ -6,7 +6,7 @@
 
 ## 安装
 
-1. 从 [Releases](https://github.com/shidaifufen/apple-music-honor-lockscreen-lyrics/releases) 下载 `apple-honor-lyrics-v0.2.3.apk`。
+1. 从 [Releases](https://github.com/shidaifufen/apple-music-honor-lockscreen-lyrics/releases) 下载 `apple-honor-lyrics-v0.2.4.apk`。
 2. 安装后，在 LSPosed 中启用 **荣耀锁屏歌词·Apple Music / 酷狗概念版**，勾选需要支持的音乐应用。
 3. 在系统应用设置中强行停止对应音乐应用，再重新打开，确保主进程和播放服务都加载新版模块。
 4. 播放一首在应用内有逐行同步歌词的歌曲，进入荣耀音乐锁屏，点击歌词按钮。
@@ -22,7 +22,7 @@
 | Root / Hook | KernelSU + LSPosed |
 | Apple Music | 7.0.3 |
 | 酷狗概念版 | 5.3.21 / versionCode 11621 |
-| 模块 | 0.2.3 / versionCode 8 |
+| 模块 | 0.2.4 / versionCode 9 |
 | 实测结果 | Apple Music 滚动歌词已确认；酷狗概念版滚动歌词与封面已由用户确认 |
 
 其他系统与音乐应用版本尚未验证。Android 最低安装版本为 API 26，不代表所有 API 26 以上设备都支持荣耀音乐锁屏。
@@ -44,6 +44,8 @@ android.honor.media.metadata.LYRICS_WHOLE
 ```
 
 荣耀 SystemUI 负责原生显示和进度同步。模块不修改系统 APK，也不需要将 SystemUI 加入作用域。
+
+荣耀锁屏在换歌后收到新歌词时可能清空内部播放状态。0.2.4 起，在 Apple Music 的歌词媒体信息发布后延迟 200 毫秒，重新发送当前 MediaSession 的原始播放状态，让锁屏恢复滚动；保留原始进度、时间戳、速度和控制按钮。延迟任务检查歌曲、会话与更新代次，切歌或出现更新的媒体信息后不再执行旧任务。
 
 成功获取的歌词缓存在 Apple Music 私有目录 `files/honor-lockscreen-lyrics`，最多保留 256 首。内存缓存最多约 64 首。
 

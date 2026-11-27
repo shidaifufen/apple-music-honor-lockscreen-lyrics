@@ -26,6 +26,7 @@ public class AppleLyricsHook implements IXposedHookLoadPackage, IXposedHookZygot
     private static final Set<String> requested = Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
     private static volatile Object session, latestMetadata;
     private static volatile String currentId = "";
+    private static final java.util.concurrent.atomic.AtomicLong stateRefresh = new java.util.concurrent.atomic.AtomicLong();
     private static final ThreadLocal<Boolean> publishing = new ThreadLocal<Boolean>();
     public void initZygote(StartupParam p) { modulePath = p.modulePath; }
     private static void log(String s) { Log.w("AppleHonorLyrics",s); XposedBridge.log("AppleHonorLyrics: "+s); }
@@ -34,7 +35,7 @@ public class AppleLyricsHook implements IXposedHookLoadPackage, IXposedHookZygot
         if ("com.kugou.android.lite".equals(p.packageName)) {KugouLyricsHook.install(p);return;}
         if (!"com.apple.android.music".equals(p.packageName)) return;
         appLoader = p.classLoader;
-        log("v0.2.3 loaded in "+p.processName);
+        log("v0.2.4 loaded in "+p.processName);
         Class<?> metadata = XposedHelpers.findClass("android.media.MediaMetadata",null);
         XposedHelpers.findAndHookMethod("android.media.session.MediaSession",null,"setMetadata",metadata,new XC_MethodHook() {
             protected void beforeHookedMethod(MethodHookParam p) {
@@ -52,6 +53,12 @@ public class AppleLyricsHook implements IXposedHookLoadPackage, IXposedHookZygot
                     else if(id.matches("[0-9]{6,15}") && requested.add(id)) fetch(id);
                 } catch(Throwable t) {log("Metadata error "+t);}
             }
+            protected void afterHookedMethod(MethodHookParam p) {
+                if(p.hasThrowable() || p.args[0]==null)return;
+                try {
+                    if(!string(p.args[0],KEY).isEmpty())refreshPlaybackState(p.thisObject,p.args[0]);
+                }catch(Throwable t){log("State refresh scheduling error "+t);}
+            }
         });
         // This also captures lyrics loaded normally by Apple's own player.
         try {
@@ -66,6 +73,24 @@ public class AppleLyricsHook implements IXposedHookLoadPackage, IXposedHookZygot
         } catch(Throwable t) {log("Optional capture unavailable "+t);}
     }
     private static String string(Object m,String key) { Object s=XposedHelpers.callMethod(m,"getString",key);return s==null?"":s.toString(); }
+    private static void refreshPlaybackState(final Object target,Object metadata) throws Throwable {
+        final String id=string(metadata,"android.media.metadata.MEDIA_ID");
+        final long generation=stateRefresh.incrementAndGet();
+        // Honor clears the lyric view's playback state on a song change. The
+        // lyric metadata can arrive after Apple's last state notification.
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable(){public void run(){
+            if(generation!=stateRefresh.get() || target!=session || !id.equals(currentId))return;
+            try {
+                Object controller=XposedHelpers.callMethod(target,"getController");
+                Object state=XposedHelpers.callMethod(controller,"getPlaybackState");
+                if(state==null)return;
+                // Preserve the original position, speed, timestamp, and actions.
+                XposedHelpers.callMethod(target,"setPlaybackState",state);
+                log("Refreshed playback state id="+id+" state="+XposedHelpers.callMethod(state,"getState")+
+                    " position="+XposedHelpers.callMethod(state,"getPosition"));
+            }catch(Throwable t){log("State refresh error "+t);}
+        }},200);
+    }
     static Object augment(Object m,String lrc) throws Throwable {
         Class<?> builder=XposedHelpers.findClass("android.media.MediaMetadata$Builder",null);
         Object b=XposedHelpers.newInstance(builder,m);
